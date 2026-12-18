@@ -6,3 +6,5 @@
 !/src/*.cs
 !/src/*.csproj
 !/src/DalamudMate.ico
+!/.github/
+!/VERSION

@@ -1,0 +1,39 @@
+name: Publish Windows release
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and package
+        shell: pwsh
+        run: |
+          dotnet publish src/DalamudMate.csproj -c Release -o dist
+          if ($LASTEXITCODE) { throw "Build failed" }
+          Compress-Archive -LiteralPath dist/DalamudMate.exe,README.md -DestinationPath DalamudMate-release.zip
+          git archive --format=zip --prefix=DalamudMate/ -o DalamudMate-source.zip HEAD
+      - name: Publish tag and assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          if ($version -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid version' }
+          $notes = @"
+          Windows x64 · .NET 10 Desktop Runtime
+
+          下载 DalamudMate-release.zip，解压后运行 DalamudMate.exe。支持插件启停、错误堆栈、版本对比、目录选择和中英文切换。
+
+          Extract DalamudMate-release.zip and run DalamudMate.exe. Includes plugin controls, error details, version comparison, a data folder picker and Chinese / English UI.
+          "@
+          gh release create $version DalamudMate-release.zip DalamudMate-source.zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "DalamudMate $version · 卫月助手" --notes $notes
